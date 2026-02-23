@@ -903,48 +903,51 @@ app.get('/crear-columna-fecha', (req, res) => {
 
 // Endpoint para crear las columnas faltantes en usuario
 app.get('/crear-columnas-usuario', (req, res) => {
-  const columnsToAdd = [
-    { name: 'fecha_registro', def: 'DATETIME DEFAULT CURRENT_TIMESTAMP' },
-    { name: 'estado', def: "ENUM('activo', 'inactivo') DEFAULT 'activo'" },
-    { name: 'telefono', def: "VARCHAR(20) DEFAULT 'No especificado'" },
-    { name: 'rol', def: "ENUM('admin', 'usuario') DEFAULT 'usuario'" },
-    { name: 'ultimo_acceso', def: 'DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP' }
+  const columns = [
+    { name: 'fecha_registro', definition: 'DATETIME DEFAULT CURRENT_TIMESTAMP' },
+    { name: 'estado', definition: "ENUM('activo', 'inactivo') DEFAULT 'activo'" },
+    { name: 'telefono', definition: "VARCHAR(20) DEFAULT 'No especificado'" },
+    { name: 'rol', definition: "ENUM('admin', 'usuario') DEFAULT 'usuario'" },
+    { name: 'ultimo_acceso', definition: 'DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP' }
   ];
 
-  let added = 0;
+  let addedCount = 0;
   let errors = [];
 
-  const addNextColumn = (index) => {
-    if (index >= columnsToAdd.length) {
+  const tryAddColumn = (index) => {
+    if (index >= columns.length) {
       if (errors.length > 0) {
         return res.status(500).json({
-          message: `Algunas columnas creadas (${added} de ${columnsToAdd.length})`,
+          message: `Algunas columnas creadas (${addedCount} de ${columns.length})`,
           errors
         });
       }
       return res.json({
-        message: `Todas las columnas creadas o ya existen (${added} nuevas agregadas)`,
-        total: columnsToAdd.length
+        message: `Columnas procesadas (${addedCount} nuevas agregadas)`,
+        total: columns.length
       });
     }
 
-    const col = columnsToAdd[index];
+    const col = columns[index];
     const sql = `
       ALTER TABLE usuario 
-      ADD COLUMN IF NOT EXISTS ${col.name} ${col.def}
+      ADD COLUMN IF NOT EXISTS ${col.name} ${col.definition}
     `;
 
     db.query(sql, (err, result) => {
       if (err) {
-        errors.push({ column: col.name, error: err.message });
-      } else if (result.warningStatus === 0 && result.affectedRows === 1) {
-        added++;
+        errors.push({
+          column: col.name,
+          error: err.message
+        });
+      } else if (result.affectedRows > 0) {
+        addedCount++;
       }
-      addNextColumn(index + 1);
+      tryAddColumn(index + 1);
     });
   };
 
-  addNextColumn(0);
+  tryAddColumn(0);
 });
 
 // Endpoint para verificar estructura de tablas
