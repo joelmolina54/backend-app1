@@ -1023,6 +1023,61 @@ app.use((err, req, res, next) => {
   });
 });
 
+const handleLogin = async () => {
+  setError('');
+  Keyboard.dismiss();
+  if (!username.trim() || !password.trim()) {
+    setError('Por favor ingrese usuario y contraseña');
+    return;
+  }
+  setLoading(true);
+  try {
+    console.log('===== INICIO DE LOGIN =====');
+    console.log('URL:', 'https://backend-app1-zw2f.onrender.com/login');
+    console.log('Método enviado: POST');
+    console.log('Datos enviados:', { username: username.trim(), password: '***' });
+
+    const res = await fetch('https://backend-app1-zw2f.onrender.com/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({
+        username: username.trim(),
+        password: password.trim()
+      })
+    });
+
+    console.log('Status recibido:', res.status);
+    console.log('Método real de la respuesta:', res.method || 'No disponible'); // Normalmente undefined
+
+    let data;
+    try {
+      data = await res.json();
+      console.log('Respuesta del servidor:', data);
+    } catch (e) {
+      const text = await res.text();
+      console.log('Respuesta NO JSON:', text);
+      throw new Error('No es JSON: ' + text.substring(0, 200));
+    }
+
+    if (res.ok && data.success) {
+      console.log('LOGIN EXITOSO');
+      navigation.navigate('Admin');
+    } else {
+      const msg = data.message || data.error || `Error ${res.status}`;
+      console.log('Fallo:', msg);
+      setError(msg);
+    }
+  } catch (err) {
+    console.error('ERROR TOTAL:', err.message);
+    setError('Error de conexión: ' + err.message);
+  } finally {
+    setLoading(false);
+    console.log('===== FIN LOGIN =====');
+  }
+};
 // ====================================
 //              SERVIDOR
 // ====================================
