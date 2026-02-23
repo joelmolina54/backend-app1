@@ -903,29 +903,48 @@ app.get('/crear-columna-fecha', (req, res) => {
 
 // Endpoint para crear las columnas faltantes en usuario
 app.get('/crear-columnas-usuario', (req, res) => {
-  const sql = `
-    ALTER TABLE usuario 
-    ADD COLUMN IF NOT EXISTS fecha_registro DATETIME DEFAULT CURRENT_TIMESTAMP,
-    ADD COLUMN IF NOT EXISTS estado ENUM('activo', 'inactivo') DEFAULT 'activo',
-    ADD COLUMN IF NOT EXISTS telefono VARCHAR(20) DEFAULT 'No especificado',
-    ADD COLUMN IF NOT EXISTS rol ENUM('admin', 'usuario') DEFAULT 'usuario',
-    ADD COLUMN IF NOT EXISTS ultimo_acceso DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-  `;
-  
-  db.query(sql, (err, result) => {
-    if (err) {
-      console.error('Error creando columnas usuario:', err);
-      return res.status(500).json({ 
-        error: 'Error al crear columnas de usuario',
-        details: err.message 
+  const columnsToAdd = [
+    { name: 'fecha_registro', def: 'DATETIME DEFAULT CURRENT_TIMESTAMP' },
+    { name: 'estado', def: "ENUM('activo', 'inactivo') DEFAULT 'activo'" },
+    { name: 'telefono', def: "VARCHAR(20) DEFAULT 'No especificado'" },
+    { name: 'rol', def: "ENUM('admin', 'usuario') DEFAULT 'usuario'" },
+    { name: 'ultimo_acceso', def: 'DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP' }
+  ];
+
+  let added = 0;
+  let errors = [];
+
+  const addNextColumn = (index) => {
+    if (index >= columnsToAdd.length) {
+      if (errors.length > 0) {
+        return res.status(500).json({
+          message: `Algunas columnas creadas (${added} de ${columnsToAdd.length})`,
+          errors
+        });
+      }
+      return res.json({
+        message: `Todas las columnas creadas o ya existen (${added} nuevas agregadas)`,
+        total: columnsToAdd.length
       });
     }
-    
-    res.json({ 
-      message: 'Columnas de usuario creadas o ya existen',
-      result: result
+
+    const col = columnsToAdd[index];
+    const sql = `
+      ALTER TABLE usuario 
+      ADD COLUMN IF NOT EXISTS ${col.name} ${col.def}
+    `;
+
+    db.query(sql, (err, result) => {
+      if (err) {
+        errors.push({ column: col.name, error: err.message });
+      } else if (result.warningStatus === 0 && result.affectedRows === 1) {
+        added++;
+      }
+      addNextColumn(index + 1);
     });
-  });
+  };
+
+  addNextColumn(0);
 });
 
 // Endpoint para verificar estructura de tablas
